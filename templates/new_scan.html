@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}New scan{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="rx-card p-4">
+      <h3 class="mb-1"><i class="bi bi-search"></i> New reconnaissance scan</h3>
+      <p class="text-secondary">Enter a domain to gather information and generate a full report.</p>
+      <form method="post" id="scan-form" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label class="form-label" for="domain">Target domain</label>
+          <input class="form-control form-control-lg" id="domain" name="domain" placeholder="example.com"
+                 value="{{ domain or '' }}" required autofocus autocomplete="off" spellcheck="false">
+        </div>
+
+        <div class="rx-card-inner p-3 mb-3">
+          <div class="fw-semibold mb-2">Included in every scan</div>
+          <div class="row small text-secondary g-1">
+            <div class="col-sm-6"><i class="bi bi-check2"></i> Domain information &amp; WHOIS/RDAP</div>
+            <div class="col-sm-6"><i class="bi bi-check2"></i> DNS records, SPF, DMARC, DNSSEC</div>
+            <div class="col-sm-6"><i class="bi bi-check2"></i> IP discovery &amp; ASN</div>
+            <div class="col-sm-6"><i class="bi bi-check2"></i> Passive subdomain enumeration</div>
+            <div class="col-sm-6"><i class="bi bi-check2"></i> HTTP &amp; security-header analysis</div>
+            <div class="col-sm-6"><i class="bi bi-check2"></i> Technology &amp; SSL certificate</div>
+          </div>
+        </div>
+
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="active_ports" name="active_ports">
+          <label class="form-check-label" for="active_ports">
+            Also run an <strong>active TCP port check</strong> (22 common ports, connect only)
+          </label>
+        </div>
+        <div class="form-check mb-4">
+          <input class="form-check-input" type="checkbox" id="authorized" name="authorized" required>
+          <label class="form-check-label" for="authorized">
+            I own this domain or have explicit permission to assess it.
+          </label>
+        </div>
+        <button class="btn btn-rx btn-lg" type="submit"><i class="bi bi-play-fill"></i> Start scan</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Website reconnaissance{% endblock %}
+{% block content %}
+<section class="rx-hero text-center">
+  <span class="badge rx-badge mb-3"><i class="bi bi-shield-check"></i> Passive-first reconnaissance</span>
+  <h1 class="display-4 fw-bold">Know your domain's<br><span class="rx-gradient">attack surface</span></h1>
+  <p class="lead text-secondary mx-auto rx-lead">
+    ReconX gathers DNS, WHOIS, IP, subdomain, HTTP, technology and SSL intelligence for a domain
+    and turns it into a graded security report you can download as PDF.
+  </p>
+  <div class="d-flex justify-content-center gap-2 mt-4">
+    {% if current_user.is_authenticated %}
+      <a href="{{ url_for('main.new_scan') }}" class="btn btn-rx btn-lg">Start a scan</a>
+      <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-light btn-lg">Dashboard</a>
+    {% else %}
+      <a href="{{ url_for('auth.register') }}" class="btn btn-rx btn-lg">Get started free</a>
+      <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-lg">Sign in</a>
+    {% endif %}
+  </div>
+</section>
+
+<section class="row g-3 my-5">
+  {% set features = [
+    ('bi-globe2', 'Domain information', 'Registrar, creation and expiry dates, status and domain age.'),
+    ('bi-diagram-3', 'DNS analysis', 'A, AAAA, MX, NS, TXT, SOA, CAA records plus SPF, DMARC, DKIM and DNSSEC.'),
+    ('bi-hdd-network', 'IP discovery', 'IPv4/IPv6 addresses, reverse DNS, ASN, network and country.'),
+    ('bi-bezier2', 'Subdomain enumeration', 'Passive sources only: certificate transparency and passive DNS.'),
+    ('bi-card-text', 'WHOIS lookup', 'RDAP first with a port-43 WHOIS fallback.'),
+    ('bi-arrow-left-right', 'HTTP analysis', 'Redirect chain, headers, cookies, response time and security headers.'),
+    ('bi-cpu', 'Technology detection', 'CMS, frameworks, servers, CDNs and analytics from fingerprints.'),
+    ('bi-lock', 'SSL certificate', 'Issuer, validity, SANs, key strength, TLS version and trust.'),
+    ('bi-file-earmark-pdf', 'Full report', 'One-click PDF and JSON reconnaissance report with a posture grade.'),
+  ] %}
+  {% for icon, title, text in features %}
+  <div class="col-md-6 col-lg-4">
+    <div class="rx-card h-100 p-4">
+      <div class="rx-icon mb-3"><i class="bi {{ icon }}"></i></div>
+      <h5>{{ title }}</h5>
+      <p class="text-secondary mb-0">{{ text }}</p>
+    </div>
+  </div>
+  {% endfor %}
+</section>
+
+<section class="rx-card p-4 mb-4">
+  <h4><i class="bi bi-exclamation-triangle text-warning"></i> Responsible use</h4>
+  <p class="text-secondary mb-0">
+    ReconX is built for administrators, students and security professionals. Subdomain enumeration
+    uses public passive data sources, and the optional TCP port check only runs when you confirm you
+    are authorised to test the target. Private and internal addresses are always blocked.
+  </p>
+</section>
+{% endblock %}

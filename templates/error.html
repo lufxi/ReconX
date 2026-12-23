@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} {{ name }}{% endblock %}
+{% block content %}
+{% set messages = {
+  400: 'The request could not be processed. Please go back and try again.',
+  403: 'You do not have permission to open this page.',
+  404: 'The page you are looking for does not exist.',
+  409: 'That action is not available right now.',
+  429: 'Too many attempts. Please wait a moment and try again.',
+  500: 'Something went wrong on our side. Please try again later.'
+} %}
+<div class="rx-card p-5 text-center mx-auto rx-narrow">
+  <div class="display-1 fw-bold rx-gradient">{{ code }}</div>
+  <h4 class="mb-2">{{ name }}</h4>
+  <p class="text-secondary">{{ messages.get(code) or description or 'An error occurred.' }}</p>
+  <a class="btn btn-rx" href="{{ url_for('main.index') }}">Back to home</a>
+</div>
+{% endblock %}

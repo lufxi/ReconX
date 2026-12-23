@@ -1,0 +1,26 @@
+{% macro grade_badge(grade) -%}
+  {% if grade %}<span class="rx-grade rx-grade-{{ grade }}">{{ grade }}</span>{% else %}<span class="text-secondary">—</span>{% endif %}
+{%- endmacro %}
+
+{% macro status_badge(status) -%}
+  {% set cls = {'completed': 'success', 'failed': 'danger', 'running': 'info', 'queued': 'secondary'}[status] %}
+  <span class="badge text-bg-{{ cls }}">{{ status }}</span>
+{%- endmacro %}
+
+{% macro sev_badge(sev) -%}
+  <span class="badge rx-sev rx-sev-{{ sev }}">{{ sev|upper }}</span>
+{%- endmacro %}
+
+{% macro kv(rows) -%}
+  <table class="table table-sm rx-kv mb-0"><tbody>
+  {% for k, v in rows %}{% if v is not none and v != '' %}
+    <tr><th>{{ k }}</th><td class="text-break">{{ v }}</td></tr>
+  {% endif %}{% endfor %}
+  </tbody></table>
+{%- endmacro %}
+
+{% macro error_box(section, name) -%}
+  {% if section is mapping and section.get('error') %}
+    <div class="alert alert-warning mb-0"><i class="bi bi-exclamation-triangle"></i> {{ name }} unavailable: {{ section.error }}</div>
+  {% endif %}
+{%- endmacro %}

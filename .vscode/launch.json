@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "ReconX (development)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/run.py",
+      "env": { "APP_ENV": "development", "FLASK_DEBUG": "1" },
+      "console": "integratedTerminal"
+    }
+  ]
+}

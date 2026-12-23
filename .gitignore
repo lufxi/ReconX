@@ -1,0 +1,23 @@
+# Secrets - NEVER commit these
+.env
+.env.*
+!.env.example
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local data / builds
+*.db
+*.sqlite3
+instance/
+*.log
+*.zip
+
+# Editors / OS
+.idea/
+.DS_Store
+Thumbs.db

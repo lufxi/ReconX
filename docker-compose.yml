@@ -1,0 +1,37 @@
+# Quick production-style stack:  docker compose up -d --build
+# Reads secrets from a local ".env" file (never committed). See .env.example.
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-reconx}
+      MYSQL_USER: ${MYSQL_USER:-reconx}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+    volumes:
+      - reconx_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      APP_ENV: production
+      MYSQL_HOST: db
+      MYSQL_PORT: "3306"
+      # Plain http://localhost testing needs 0. Behind HTTPS (recommended) use 1.
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-0}
+    ports:
+      - "127.0.0.1:8000:8000"   # put nginx/Caddy (HTTPS) in front of this port
+
+volumes:
+  reconx_db:

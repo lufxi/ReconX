@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% from "macros.html" import grade_badge, sev_badge, kv, error_box %}
+{% block title %}{{ scan.domain }}{% endblock %}
+{% block content %}
+
+{% if scan.is_active %}
+<div class="rx-card p-4 text-center mx-auto rx-narrow" id="scan-progress" data-status-url="{{ url_for('main.scan_status', scan_id=scan.id) }}">
+  <div class="spinner-border text-info mb-3" role="status"></div>
+  <h4>Scanning <span class="rx-gradient">{{ scan.domain }}</span></h4>
+  <p class="text-secondary" id="progress-stage">{{ scan.stage or 'Queued' }}…</p>
+  <div class="progress" role="progressbar" aria-label="Scan progress">
+    <div class="progress-bar progress-bar-striped progress-bar-animated" id="progress-bar" data-width="{{ scan.progress }}"></div>
+  </div>
+  <p class="small text-secondary mt-3 mb-0">This usually takes 15–60 seconds. You can leave this page; the scan keeps running.</p>
+</div>
+
+{% elif scan.status == 'failed' %}
+<div class="rx-card p-4 text-center mx-auto rx-narrow">
+  <h4 class="text-danger"><i class="bi bi-x-octagon"></i> Scan failed</h4>
+  <p class="mb-3">{{ scan.error }}</p>
+  <a class="btn btn-rx" href="{{ url_for('main.new_scan') }}">Try another domain</a>
+</div>
+
+{% else %}
+{% set s = r.get('summary', {}) %}
+{% set dns = r.get('dns') or {} %}
+{% set http = r.get('http') or {} %}
+{% set ssl = r.get('ssl') or {} %}
+{% set who = r.get('whois') or {} %}
+{% set subs = r.get('subdomains') or {} %}
+{% set ports = r.get('ports') or {} %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div class="d-flex align-items-center gap-3">
+    {{ grade_badge(scan.grade) }}
+    <div>
+      <h2 class="mb-0">{{ scan.domain }}</h2>
+      <div class="text-secondary small">Scanned {{ scan.created_at|dt }} · {{ scan.duration }}s · score {{ scan.score }}/100</div>
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-rx" href="{{ url_for('main.scan_pdf', scan_id=scan.id) }}"><i class="bi bi-file-earmark-pdf"></i> PDF report</a>
+    <a class="btn btn-outline-light" href="{{ url_for('main.scan_json', scan_id=scan.id) }}"><i class="bi bi-filetype-json"></i> JSON</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('main.new_scan') }}"><i class="bi bi-arrow-repeat"></i> New scan</a>
+  </div>
+</div>
+
+<ul class="nav nav-pills rx-tabs mb-3" role="tablist">
+  {% for id, label in [('overview','Overview'),('findings','Findings'),('dns','DNS'),('ip','IP'),('subs','Subdomains'),('whois','WHOIS'),('http','HTTP'),('ssl','SSL'),('tech','Technology'),('ports','Ports')] %}
+  <li class="nav-item" role="presentation">
+    <button class="nav-link {{ 'active' if loop.first }}" data-bs-toggle="pill" data-bs-target="#tab-{{ id }}" type="button" role="tab">{{ label }}</button>
+  </li>
+  {% endfor %}
+</ul>
+
+<div class="tab-content">
+
+  <!-- OVERVIEW -->
+  <div class="tab-pane fade show active" id="tab-overview" role="tabpanel">
+    <div class="row g-3">
+      <div class="col-lg-7">
+        <div class="rx-card p-3 h-100">
+          <h6>Domain summary</h6>
+          {{ kv([
+            ('Domain', s.domain), ('Primary IP', s.primary_ip),
+            ('IPv4', s.ipv4|join(', ')), ('IPv6', s.ipv6|join(', ')),
+            ('Registrar', s.registrar), ('Registered', s.created), ('Expires', s.expires),
+            ('Domain age (days)', s.age_days), ('Name servers', s.nameservers|join(', ')),
+            ('Final URL', s.final_url), ('HTTP status', s.status_code), ('Server', s.server),
+            ('Page title', s.page_title), ('TLS issuer', s.ssl_issuer),
+            ('TLS days remaining', s.ssl_days_remaining),
+            ('Technologies', s.technologies|join(', ')), ('Subdomains found', s.subdomain_count),
+          ]) }}
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="rx-card p-3 mb-3"><h6>Findings by severity</h6><div class="rx-chart"><canvas id="chart-severity"></canvas></div></div>
+        <div class="rx-card p-3"><h6>DNS records by type</h6><div class="rx-chart"><canvas id="chart-dns"></canvas></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FINDINGS -->
+  <div class="tab-pane fade" id="tab-findings" role="tabpanel">
+    <div class="rx-card p-3">
+      {% if r.findings %}
+      <div class="table-responsive"><table class="table align-middle mb-0">
+        <thead><tr><th>Severity</th><th>Category</th><th>Finding</th><th>Recommendation</th></tr></thead>
+        <tbody>
+        {% for f in r.findings %}
+          <tr>
+            <td>{{ sev_badge(f.severity) }}</td>
+            <td class="text-secondary">{{ f.category }}</td>
+            <td><div class="fw-semibold">{{ f.title }}</div><div class="small text-secondary text-break">{{ f.detail }}</div></td>
+            <td class="small">{{ f.recommendation }}</td>
+          </tr>
+        {% endfor %}
+        </tbody></table></div>
+      {% else %}<p class="mb-0 text-success"><i class="bi bi-check-circle"></i> No issues found.</p>{% endif %}
+    </div>
+  </div>
+
+  <!-- DNS -->
+  <div class="tab-pane fade" id="tab-dns" role="tabpanel">
+    <div class="rx-card p-3 mb-3">
+      <h6>DNS records</h6>
+      {{ error_box(dns, 'DNS analysis') }}
+      {% if dns.records %}
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Type</th><th>TTL</th><th>Value</th></tr></thead>
+        <tbody>
+        {% for rtype, rec in dns.records.items() %}{% for v in rec['values'] %}
+          <tr><td><span class="badge text-bg-dark border">{{ rtype }}</span></td><td class="text-secondary">{{ rec.ttl }}</td><td class="text-break font-monospace small">{{ v }}</td></tr>
+        {% endfor %}{% endfor %}
+        </tbody></table></div>
+      {% endif %}
+    </div>
+    {% if dns.email_security %}
+    {% set em = dns.email_security %}
+    <div class="rx-card p-3">
+      <h6>Email security &amp; DNSSEC</h6>
+      {{ kv([
+        ('SPF', em.spf.record if em.spf.present else 'Not found'),
+        ('DMARC', em.dmarc.record if em.dmarc.present else 'Not found'),
+        ('DKIM selectors found', em.dkim_selectors_found|join(', ') or 'None of the common selectors'),
+        ('DNSSEC', 'Enabled' if dns.dnssec else 'Not enabled'),
+        ('CAA', 'Present' if dns.caa_present else 'Not present'),
+      ]) }}
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- IP -->
+  <div class="tab-pane fade" id="tab-ip" role="tabpanel">
+    <div class="rx-card p-3">
+      <h6>IP address discovery</h6>
+      {{ error_box(r.get('ip_info'), 'IP discovery') }}
+      {% if r.get('ip_info') is sequence and r.ip_info is not mapping %}
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+        <thead><tr><th>IP</th><th>Reverse DNS</th><th>ASN</th><th>Network</th><th>Organisation</th><th>Country</th></tr></thead>
+        <tbody>
+        {% for i in r.ip_info %}
+          <tr><td class="font-monospace">{{ i.ip }}</td><td>{{ i.ptr or '—' }}</td><td>{{ i.asn or '—' }}</td>
+              <td class="font-monospace small">{{ i.prefix or '—' }}</td><td>{{ i.as_name or '—' }}</td><td>{{ i.country or '—' }}</td></tr>
+        {% endfor %}
+        </tbody></table></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- SUBDOMAINS -->
+  <div class="tab-pane fade" id="tab-subs" role="tabpanel">
+    <div class="rx-card p-3">
+      <h6>Subdomains <span class="text-secondary small">(passive sources only)</span></h6>
+      {{ error_box(subs, 'Subdomain enumeration') }}
+      {% if subs.sources %}
+      <div class="mb-3">
+        {% for name, st in subs.sources.items() %}
+          <span class="badge {{ 'text-bg-success' if st.ok else 'text-bg-secondary' }} me-1" title="{{ st.error or '' }}">{{ name }}: {{ st.count if st.ok else 'failed' }}</span>
+        {% endfor %}
+        <span class="text-secondary small ms-2">{{ subs.count }} unique · {{ subs.live_count }} resolved</span>
+      </div>
+      <input class="form-control form-control-sm mb-2" id="sub-filter" placeholder="Filter subdomains…">
+      <div class="table-responsive rx-scroll"><table class="table table-sm align-middle mb-0" id="sub-table">
+        <thead><tr><th>Subdomain</th><th>IP address(es)</th><th>Sources</th></tr></thead>
+        <tbody>
+        {% for sub in subs.subdomains %}
+          <tr><td class="font-monospace small text-break">{{ sub.name }}</td>
+              <td class="font-monospace small">{{ sub.ips|join(', ') if sub.ips else ('not resolved' if sub.resolved else '—') }}</td>
+              <td class="small text-secondary">{{ sub.sources|join(', ') }}</td></tr>
+        {% else %}
+          <tr><td colspan="3" class="text-secondary">No subdomains found.</td></tr>
+        {% endfor %}
+        </tbody></table></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- WHOIS -->
+  <div class="tab-pane fade" id="tab-whois" role="tabpanel">
+    <div class="rx-card p-3">
+      <h6>WHOIS / registration data</h6>
+      {{ error_box(who, 'WHOIS lookup') }}
+      {% if who and not who.error %}
+      {{ kv([
+        ('Source', who.source), ('Registrar', who.registrar), ('IANA ID', who.registrar_iana_id),
+        ('Abuse contact', who.registrar_abuse_email), ('Registrant organisation', who.registrant_org),
+        ('Registrant country', who.registrant_country), ('Created', who.created), ('Updated', who.updated),
+        ('Expires', who.expires), ('Domain age (days)', who.age_days), ('Days to expiry', who.days_to_expiry),
+        ('Status', who.status|join(', ')), ('Name servers', who.nameservers|join(', ')),
+      ]) }}
+      {% if who.raw %}<details class="mt-3"><summary class="small text-secondary">Raw WHOIS</summary><pre class="rx-pre">{{ who.raw }}</pre></details>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- HTTP -->
+  <div class="tab-pane fade" id="tab-http" role="tabpanel">
+    {{ error_box(http, 'HTTP analysis') }}
+    {% if http and not http.error %}
+    <div class="rx-card p-3 mb-3">
+      <h6>Response</h6>
+      {{ kv([
+        ('Final URL', http.final_url), ('Status', http.status ~ ' ' ~ (http.reason or '')), ('Protocol', http.http_version),
+        ('Response time', http.response_time_ms ~ ' ms'), ('Server', http.server), ('X-Powered-By', http.powered_by),
+        ('Content type', http.content_type), ('Page title', http.title),
+        ('HTTP → HTTPS redirect', 'Yes' if http.http_to_https else ('No' if http.http_to_https == false else 'Unknown')),
+      ]) }}
+    </div>
+    <div class="row g-3 mb-3">
+      <div class="col-lg-6"><div class="rx-card p-3 h-100">
+        <h6>Security headers</h6>
+        <table class="table table-sm mb-0"><tbody>
+        {% for name, val in http.security_headers.items() %}
+          <tr><td>{{ name }}</td><td class="text-end">
+            {% if val %}<span class="badge text-bg-success">present</span>{% else %}<span class="badge text-bg-danger">missing</span>{% endif %}</td></tr>
+        {% endfor %}</tbody></table>
+      </div></div>
+      <div class="col-lg-6"><div class="rx-card p-3 h-100">
+        <h6>Redirect chain</h6>
+        <table class="table table-sm mb-3"><tbody>
+        {% for c in http.redirect_chain %}<tr><td><span class="badge text-bg-secondary">{{ c.status }}</span></td><td class="text-break small font-monospace">{{ c.url }}</td></tr>{% endfor %}
+        </tbody></table>
+        <h6>Well-known files</h6>
+        <table class="table table-sm mb-0"><tbody>
+        {% for path, info in http.well_known.items() %}<tr><td class="font-monospace small">{{ path }}</td><td class="text-end">{{ '✔ found' if info.found else '— not found' }}</td></tr>{% endfor %}
+        </tbody></table>
+      </div></div>
+    </div>
+    {% if http.cookies %}
+    <div class="rx-card p-3 mb-3"><h6>Cookies</h6>
+      <table class="table table-sm mb-0"><thead><tr><th>Name</th><th>Secure</th><th>HttpOnly</th><th>SameSite</th></tr></thead><tbody>
+      {% for c in http.cookies %}<tr><td class="font-monospace">{{ c.name }}</td><td>{{ '✔' if c.secure else '✘' }}</td><td>{{ '✔' if c.httponly else '✘' }}</td><td>{{ c.samesite or '—' }}</td></tr>{% endfor %}
+      </tbody></table></div>
+    {% endif %}
+    <div class="rx-card p-3"><h6>All response headers</h6>
+      <table class="table table-sm mb-0"><tbody>
+      {% for k, v in http.headers.items() %}<tr><th class="text-nowrap">{{ k }}</th><td class="text-break small font-monospace">{{ v }}</td></tr>{% endfor %}
+      </tbody></table></div>
+    {% endif %}
+  </div>
+
+  <!-- SSL -->
+  <div class="tab-pane fade" id="tab-ssl" role="tabpanel">
+    <div class="rx-card p-3">
+      <h6>SSL / TLS certificate</h6>
+      {{ error_box(ssl, 'SSL analysis') }}
+      {% if ssl and not ssl.error %}
+      {{ kv([
+        ('Subject', ssl.subject_cn), ('Organisation', ssl.subject_org),
+        ('Issuer', (ssl.issuer_org or '') ~ ' (' ~ (ssl.issuer_cn or '') ~ ')'),
+        ('Valid from', ssl.not_before), ('Valid until', ssl.not_after ~ ' (' ~ ssl.days_remaining ~ ' days left)'),
+        ('Trusted by browsers', 'Yes' if ssl.trusted else 'No — ' ~ (ssl.verify_error or '')),
+        ('Hostname match', 'Yes' if ssl.hostname_match else 'No'), ('Self-signed', 'Yes' if ssl.self_signed else 'No'),
+        ('Public key', ssl.key_type ~ ' ' ~ (ssl.key_size or '')), ('Signature hash', ssl.signature_hash),
+        ('TLS version', ssl.tls_version), ('Cipher', ssl.cipher ~ ' (' ~ ssl.cipher_bits ~ ' bit)'),
+        ('Serial', ssl.serial), ('SHA-256 fingerprint', ssl.fingerprint_sha256),
+        ('Tested IP', ssl.tested_ip),
+      ]) }}
+      <h6 class="mt-3">Subject alternative names ({{ ssl.san|length }})</h6>
+      <div class="rx-scroll rx-scroll-sm">{% for n in ssl.san %}<span class="badge text-bg-dark border me-1 mb-1 font-monospace">{{ n }}</span>{% endfor %}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- TECH -->
+  <div class="tab-pane fade" id="tab-tech" role="tabpanel">
+    <div class="rx-card p-3">
+      <h6>Identified technologies</h6>
+      {% if r.tech is sequence and r.tech and r.tech is not mapping %}
+      <div class="row g-3">
+        {% for t in r.tech %}
+        <div class="col-md-6 col-lg-4"><div class="rx-card-inner p-3 h-100">
+          <div class="fw-semibold">{{ t.name }}{% if t.version %} <span class="text-secondary">{{ t.version }}</span>{% endif %}</div>
+          <div class="small text-secondary">{{ t.category }}</div>
+          <div class="small mt-1"><span class="badge {{ 'text-bg-success' if t.confidence == 'high' else 'text-bg-secondary' }}">{{ t.confidence }}</span>
+            <span class="text-secondary">{{ t.evidence|join(', ') }}</span></div>
+        </div></div>
+        {% endfor %}
+      </div>
+      {% else %}{{ error_box(r.get('tech'), 'Technology detection') }}<p class="text-secondary mb-0">No technologies identified.</p>{% endif %}
+    </div>
+  </div>
+
+  <!-- PORTS -->
+  <div class="tab-pane fade" id="tab-ports" role="tabpanel">
+    <div class="rx-card p-3">
+      <h6>TCP port check</h6>
+      {% if ports.skipped %}
+        <p class="text-secondary mb-0">Not performed. Enable “active TCP port check” on a new scan to include it.</p>
+      {% elif ports.error %}{{ error_box(ports, 'Port check') }}
+      {% elif ports.open %}
+        <p class="small text-secondary">{{ ports.checked }} common ports checked on {{ ports.ip }}.</p>
+        <table class="table table-sm mb-0"><thead><tr><th>Port</th><th>Service</th><th></th></tr></thead><tbody>
+        {% for o in ports.open %}<tr><td class="font-monospace">{{ o.port }}</td><td>{{ o.service }}</td>
+          <td>{% if o.risky %}<span class="badge text-bg-danger">should not be public</span>{% endif %}</td></tr>{% endfor %}
+        </tbody></table>
+      {% else %}<p class="text-success mb-0"><i class="bi bi-check-circle"></i> None of the {{ ports.checked }} common ports are open.</p>{% endif %}
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="chart-data">{{ chart|tojson }}</script>
+{% endif %}
+{% endblock %}

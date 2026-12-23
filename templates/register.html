@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Create account{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6 col-lg-5">
+    <div class="rx-card p-4">
+      <h3 class="mb-3">Create your account</h3>
+      <form method="post" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label class="form-label" for="username">Username</label>
+          <input class="form-control" id="username" name="username" value="{{ username or '' }}" required autocomplete="username">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="email">Email</label>
+          <input class="form-control" type="email" id="email" name="email" value="{{ email or '' }}" required autocomplete="email">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="password">Password <span class="text-secondary small">(min 8 characters)</span></label>
+          <input class="form-control" type="password" id="password" name="password" required autocomplete="new-password">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="confirm">Confirm password</label>
+          <input class="form-control" type="password" id="confirm" name="confirm" required autocomplete="new-password">
+        </div>
+        <button class="btn btn-rx w-100">Create account</button>
+      </form>
+      <p class="small text-secondary mt-3 mb-0">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}
